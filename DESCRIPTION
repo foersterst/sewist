@@ -13,10 +13,10 @@ Depends:
 Imports:
     ape,
     cli,
-    coda,
     geiger,
     httr2,
     parallel,
+    posterior,
     processx,
     purrr,
     rlang,

@@ -2,25 +2,20 @@
 % Please edit documentation in R/summarise_log.R
 \name{summarise_log}
 \alias{summarise_log}
-\title{Summarise the parameters of BayesTraits chains}
+\title{Summarise and check BayesTraits chains}
 \usage{
-summarise_log(
-  logfile,
-  interval_type = c("ci", "hpd"),
-  prob = 0.95,
-  print = TRUE
-)
+summarise_log(logfile, burnin = 0, prob = 0.95, print = TRUE)
 }
 \arguments{
 \item{logfile}{A character vector with the paths of the \code{Log} files, one
 for each chain. For example, the \code{path} column of the rows of
 \code{\link[=fit_fabric]{fit_fabric()}} where \code{file} is \code{"Log"}.}
 
-\item{interval_type}{The type of interval: \code{"ci"} for the credible interval
-from the quantiles, or \code{"hpd"} for the highest posterior density interval
-from \code{\link[coda:HPDinterval]{coda::HPDinterval()}}.}
+\item{burnin}{A number from 0 to less than 1. The proportion of the
+samples to remove from the start of each chain.}
 
-\item{prob}{A number between 0 and 1. The probability of the interval.}
+\item{prob}{A number between 0 and 1. The probability of the credible
+interval.}
 
 \item{print}{\code{TRUE} or \code{FALSE}. If \code{TRUE}, the function shows the pooled
 results in the console.}
@@ -29,34 +24,57 @@ results in the console.}
 A list with two tibbles, invisibly:
 \itemize{
 \item \code{per_chain}: One row for each parameter of each chain, with the columns
-\code{chain}, \code{parameter}, \code{mean}, \code{median}, \code{sd}, \code{lower} and \code{upper}. \code{sd}
-is the standard deviation in the chain.
-\item \code{pooled}: One row for each parameter, with the columns \code{parameter},
-\code{mean}, \code{median}, \code{sd}, \code{sd_chains}, \code{lower} and \code{upper}. \code{sd} is the
-standard deviation of the samples of all the chains. \code{sd_chains} is the
-standard deviation of the means of the chains. It is \code{NA} if there is
-only one chain.
+\code{chain}, \code{parameter}, \code{mean}, \code{median}, \code{sd}, \code{mad}, \code{lower}, \code{upper},
+\code{ess_bulk}, \code{ess_tail} and \code{rhat}.
+\item \code{pooled}: The same columns, without \code{chain} and with \code{sd_chains} after
+\code{sd}. \code{sd_chains} is the standard deviation of the means of the chains.
+It is \code{NA} if there is only one chain.
 }
 }
 \description{
-\code{summarise_log()} reads the \code{Log} files of one or more MCMC chains. For each
-parameter, it calculates the mean, the median, the standard deviation and
-an interval. It does this for each chain and for all the chains together
-(pooled).
+\code{summarise_log()} reads the \code{Log} files of one or more MCMC chains. For
+each parameter, it calculates summary statistics (the mean, the median, the
+standard deviation, the median absolute deviation and a credible interval)
+and the convergence diagnostics of the posterior package (the bulk and tail
+effective sample sizes and R-hat). It does this for each chain and for all
+the chains together (pooled).
 }
 \details{
 The function uses only the parameters that change during the chains. It
-does not use \code{Iteration} and \verb{Tree No}.
+does not use \code{Iteration} and \verb{Tree No}. If the chains have different
+numbers of samples, the function uses the first samples of each chain, up
+to the number of samples of the shortest chain.
+
+\code{burnin} removes the first \code{burnin} proportion of the samples of each
+chain, before all the other steps. The default of 0 removes nothing,
+because BayesTraits usually removes the burn-in before it writes the \code{Log}
+file. Use \code{burnin} only if the chains need more burn-in than the \code{burnin}
+argument of \code{\link[=fit_fabric]{fit_fabric()}} gave them.
 
 The credible interval goes from the \code{(1 - prob) / 2} quantile to the
-\code{1 - (1 - prob) / 2} quantile. The highest posterior density interval is
-the shortest interval that contains the proportion \code{prob} of the samples.
+\code{1 - (1 - prob) / 2} quantile, with \code{\link[posterior:quantile2]{posterior::quantile2()}}.
+
+The diagnostics come from the posterior package:
+\itemize{
+\item \code{ess_bulk} and \code{ess_tail} are the effective sample sizes of
+\code{\link[posterior:ess_bulk]{posterior::ess_bulk()}} and \code{\link[posterior:ess_tail]{posterior::ess_tail()}}. \code{ess_bulk} shows how
+good the samples are for the centre of the posterior distribution, and
+\code{ess_tail} shows how good they are for the tails, and thus for the
+interval.
+\item \code{rhat} is the rank-normalized split R-hat of \code{\link[posterior:rhat]{posterior::rhat()}}. For one
+chain, it compares the first half and the second half of that chain. For
+the pooled chains, it also compares the chains.
+}
 
 The pooled results use all the samples of all the chains together. Thus,
 the pooled \code{sd} includes the variation within the chains and the variation
 between the chains. The pooled \code{sd_chains} shows only the variation between
 the chains. If the chains converged, \code{sd_chains} is small in relation to
 \code{sd}.
+
+In the console, the function shows in yellow the values that do not agree
+with the recommendations of Vehtari et al. (2021): an effective sample size
+below 400, or an R-hat of more than 1.01.
 }
 \examples{
 \dontrun{
@@ -64,11 +82,17 @@ fit <- fit_fabric(tree, dd,
   priors = list(beta = "gamma 4.08 0.0703"),
   n_chains = 4, iterations = 1e6, burnin = 1e5, sample = 1000
 )
-summary <- summarise_log(fit$path[fit$file == "Log"], interval_type = "hpd")
+summary <- summarise_log(fit$path[fit$file == "Log"])
 summary$per_chain
 }
 }
+\references{
+Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., and Burkner, P.-C.
+(2021). Rank-normalization, folding, and localization: an improved R-hat
+for assessing convergence of MCMC (with discussion). \emph{Bayesian Analysis}
+16(2), 667-718. \doi{10.1214/20-BA1221}
+}
 \seealso{
-\code{\link[=check_convergence]{check_convergence()}} to check the chains before you use the
-summaries.
+\code{\link[=fit_fabric]{fit_fabric()}} to make the \code{Log} files, and \code{\link[=summarise_stones]{summarise_stones()}}
+for the log marginal likelihoods.
 }

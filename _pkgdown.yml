@@ -29,10 +29,8 @@ reference:
   - fit_fabric
 - title: Check and summarise the chains
   contents:
-  - check_convergence
   - summarise_log
   - summarise_stones
-  - print.sewist_convergence
   - print.sewist_summary
   - print.sewist_stones
 - title: Data
