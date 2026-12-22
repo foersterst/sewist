@@ -64,11 +64,8 @@ fit <- fit_fabric(
   prefix = "myFabric"
 )
 
-# check convergence
-check_convergence(fit$path[fit$file == "Log"])
-
-# summarise log files
-summarise_log(fit$path[fit$file == "Log"], interval_type = "hpd")
+# summarise the chains and check convergence
+summarise_log(fit$path[fit$file == "Log"])
 
 # summarise stones
 summarise_stones(fit$path[fit$file == "Stones"])
@@ -157,14 +154,10 @@ Find, install and register BayesTraits and FabricPostProcessor.
 
 ## Check and summarise the chains
 
-- [`check_convergence()`](https://foersterst.github.io/sewist/reference/check_convergence.md)
-  : Check the convergence of BayesTraits chains
 - [`summarise_log()`](https://foersterst.github.io/sewist/reference/summarise_log.md)
-  : Summarise the parameters of BayesTraits chains
+  : Summarise and check BayesTraits chains
 - [`summarise_stones()`](https://foersterst.github.io/sewist/reference/summarise_stones.md)
   : Summarise the log marginal likelihoods of BayesTraits chains
-- [`print(`*`<sewist_convergence>`*`)`](https://foersterst.github.io/sewist/reference/print.sewist_convergence.md)
-  : Show the convergence results
 - [`print(`*`<sewist_summary>`*`)`](https://foersterst.github.io/sewist/reference/print.sewist_summary.md)
   : Show the summary of the parameters
 - [`print(`*`<sewist_stones>`*`)`](https://foersterst.github.io/sewist/reference/print.sewist_stones.md)
