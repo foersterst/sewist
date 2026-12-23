@@ -139,6 +139,8 @@ Find, install and register BayesTraits and FabricPostProcessor.
 
 - [`check_data()`](https://foersterst.github.io/sewist/reference/check_data.md)
   : Check and fix the data and the tree before you fit a model
+- [`merge_tips()`](https://foersterst.github.io/sewist/reference/merge_tips.md)
+  : Merge sister species that have very short terminal branches
 
 ## Priors
 
