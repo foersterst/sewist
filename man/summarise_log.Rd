@@ -24,8 +24,9 @@ results in the console.}
 A list with two tibbles, invisibly:
 \itemize{
 \item \code{per_chain}: One row for each parameter of each chain, with the columns
-\code{chain}, \code{parameter}, \code{mean}, \code{median}, \code{sd}, \code{mad}, \code{lower}, \code{upper},
-\code{ess_bulk}, \code{ess_tail} and \code{rhat}.
+\code{chain}, \code{parameter}, \code{mean}, \code{mcse_mean}, \code{median}, \code{mcse_median},
+\code{sd}, \code{mad}, \code{lower}, \code{mcse_lower}, \code{upper}, \code{mcse_upper}, \code{ess_bulk},
+\code{ess_tail} and \code{rhat}.
 \item \code{pooled}: The same columns, without \code{chain} and with \code{sd_chains} after
 \code{sd}. \code{sd_chains} is the standard deviation of the means of the chains.
 It is \code{NA} if there is only one chain.
@@ -35,9 +36,9 @@ It is \code{NA} if there is only one chain.
 \code{summarise_log()} reads the \code{Log} files of one or more MCMC chains. For
 each parameter, it calculates summary statistics (the mean, the median, the
 standard deviation, the median absolute deviation and a credible interval)
-and the convergence diagnostics of the posterior package (the bulk and tail
-effective sample sizes and R-hat). It does this for each chain and for all
-the chains together (pooled).
+and the convergence diagnostics of the posterior package (the Monte Carlo
+standard errors, the bulk and tail effective sample sizes and R-hat). It
+does this for each chain and for all the chains together (pooled).
 }
 \details{
 The function uses only the parameters that change during the chains. It
@@ -61,6 +62,14 @@ The diagnostics come from the posterior package:
 good the samples are for the centre of the posterior distribution, and
 \code{ess_tail} shows how good they are for the tails, and thus for the
 interval.
+\item The \code{mcse_} columns are the Monte Carlo standard errors of
+\code{\link[posterior:mcse_mean]{posterior::mcse_mean()}}, \code{\link[posterior:mcse_median]{posterior::mcse_median()}} and
+\code{\link[posterior:mcse_quantile]{posterior::mcse_quantile()}}. They are in the units of the parameter. A
+Monte Carlo standard error shows how much of the value comes from the
+length of the chains, and not from the data. Thus, it tells you how many
+digits of the value you can report, and if the ends of the interval are
+stable. Do not use these values if R-hat or the effective sample sizes
+show a problem, because then they are too small.
 \item \code{rhat} is the rank-normalized split R-hat of \code{\link[posterior:rhat]{posterior::rhat()}}. For one
 chain, it compares the first half and the second half of that chain. For
 the pooled chains, it also compares the chains.

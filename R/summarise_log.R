@@ -4,9 +4,9 @@
 #' `summarise_log()` reads the `Log` files of one or more MCMC chains. For
 #' each parameter, it calculates summary statistics (the mean, the median, the
 #' standard deviation, the median absolute deviation and a credible interval)
-#' and the convergence diagnostics of the posterior package (the bulk and tail
-#' effective sample sizes and R-hat). It does this for each chain and for all
-#' the chains together (pooled).
+#' and the convergence diagnostics of the posterior package (the Monte Carlo
+#' standard errors, the bulk and tail effective sample sizes and R-hat). It
+#' does this for each chain and for all the chains together (pooled).
 #'
 #' @param logfile A character vector with the paths of the `Log` files, one
 #'   for each chain. For example, the `path` column of the rows of
@@ -40,6 +40,14 @@
 #'   good the samples are for the centre of the posterior distribution, and
 #'   `ess_tail` shows how good they are for the tails, and thus for the
 #'   interval.
+#' * The `mcse_` columns are the Monte Carlo standard errors of
+#'   [posterior::mcse_mean()], [posterior::mcse_median()] and
+#'   [posterior::mcse_quantile()]. They are in the units of the parameter. A
+#'   Monte Carlo standard error shows how much of the value comes from the
+#'   length of the chains, and not from the data. Thus, it tells you how many
+#'   digits of the value you can report, and if the ends of the interval are
+#'   stable. Do not use these values if R-hat or the effective sample sizes
+#'   show a problem, because then they are too small.
 #' * `rhat` is the rank-normalized split R-hat of [posterior::rhat()]. For one
 #'   chain, it compares the first half and the second half of that chain. For
 #'   the pooled chains, it also compares the chains.
@@ -62,8 +70,9 @@
 #'
 #' @return A list with two tibbles, invisibly:
 #'   * `per_chain`: One row for each parameter of each chain, with the columns
-#'     `chain`, `parameter`, `mean`, `median`, `sd`, `mad`, `lower`, `upper`,
-#'     `ess_bulk`, `ess_tail` and `rhat`.
+#'     `chain`, `parameter`, `mean`, `mcse_mean`, `median`, `mcse_median`,
+#'     `sd`, `mad`, `lower`, `mcse_lower`, `upper`, `mcse_upper`, `ess_bulk`,
+#'     `ess_tail` and `rhat`.
 #'   * `pooled`: The same columns, without `chain` and with `sd_chains` after
 #'     `sd`. `sd_chains` is the standard deviation of the means of the chains.
 #'     It is `NA` if there is only one chain.
@@ -198,11 +207,15 @@ summarise_log <- function(logfile, burnin = 0, prob = 0.95, print = TRUE) {
   stats <- posterior::summarise_draws(
     draws,
     "mean",
+    mcse_mean = \(x) unname(posterior::mcse_mean(x)),
     "median",
+    mcse_median = \(x) unname(posterior::mcse_median(x)),
     "sd",
     "mad",
     lower = \(x) unname(posterior::quantile2(x, probs = alpha)),
+    mcse_lower = \(x) unname(posterior::mcse_quantile(x, probs = alpha)),
     upper = \(x) unname(posterior::quantile2(x, probs = 1 - alpha)),
+    mcse_upper = \(x) unname(posterior::mcse_quantile(x, probs = 1 - alpha)),
     "ess_bulk",
     "ess_tail",
     "rhat"
