@@ -20,6 +20,7 @@ reference:
 - title: Prepare the data
   contents:
   - check_data
+  - merge_tips
 - title: Priors
   contents:
   - tune_priors
