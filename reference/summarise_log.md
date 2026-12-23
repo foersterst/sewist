@@ -4,8 +4,9 @@
 each parameter, it calculates summary statistics (the mean, the median,
 the standard deviation, the median absolute deviation and a credible
 interval) and the convergence diagnostics of the posterior package (the
-bulk and tail effective sample sizes and R-hat). It does this for each
-chain and for all the chains together (pooled).
+Monte Carlo standard errors, the bulk and tail effective sample sizes
+and R-hat). It does this for each chain and for all the chains together
+(pooled).
 
 ## Usage
 
@@ -41,8 +42,9 @@ summarise_log(logfile, burnin = 0, prob = 0.95, print = TRUE)
 A list with two tibbles, invisibly:
 
 - `per_chain`: One row for each parameter of each chain, with the
-  columns `chain`, `parameter`, `mean`, `median`, `sd`, `mad`, `lower`,
-  `upper`, `ess_bulk`, `ess_tail` and `rhat`.
+  columns `chain`, `parameter`, `mean`, `mcse_mean`, `median`,
+  `mcse_median`, `sd`, `mad`, `lower`, `mcse_lower`, `upper`,
+  `mcse_upper`, `ess_bulk`, `ess_tail` and `rhat`.
 
 - `pooled`: The same columns, without `chain` and with `sd_chains` after
   `sd`. `sd_chains` is the standard deviation of the means of the
@@ -76,6 +78,18 @@ The diagnostics come from the posterior package:
   `ess_bulk` shows how good the samples are for the centre of the
   posterior distribution, and `ess_tail` shows how good they are for the
   tails, and thus for the interval.
+
+- The `mcse_` columns are the Monte Carlo standard errors of
+  [`posterior::mcse_mean()`](https://mc-stan.org/posterior/reference/mcse_mean.html),
+  [`posterior::mcse_median()`](https://mc-stan.org/posterior/reference/mcse_quantile.html)
+  and
+  [`posterior::mcse_quantile()`](https://mc-stan.org/posterior/reference/mcse_quantile.html).
+  They are in the units of the parameter. A Monte Carlo standard error
+  shows how much of the value comes from the length of the chains, and
+  not from the data. Thus, it tells you how many digits of the value you
+  can report, and if the ends of the interval are stable. Do not use
+  these values if R-hat or the effective sample sizes show a problem,
+  because then they are too small.
 
 - `rhat` is the rank-normalized split R-hat of
   [`posterior::rhat()`](https://mc-stan.org/posterior/reference/rhat.html).
