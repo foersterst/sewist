@@ -77,13 +77,12 @@ fit_fabric(
 
 - beta_cost:
 
-  A number. The cost, in log units, of one beta at the highest point of
-  the beta prior. The BayesTraits manual recommends a cost of 2 or more.
-  The function changes the cost into the BayesTraits threshold,
-  `-beta_cost - log(max density)`. Then it writes the threshold in the
-  `RJThreshold FabricBeta` command. This works for gamma, Weibull,
-  lognormal, uniform and exponential priors. The function uses
-  `beta_cost` only when `betas = TRUE`.
+  A number. The cost, in log units, of one beta. BayesTraits subtracts
+  this cost from the log prior of each beta, in addition to the cost of
+  the prior itself. The function writes it as
+  `RJThreshold FabricBeta -beta_cost`. The default of 2 is the value
+  that the `Fabric` command of BayesTraits uses (Pagel et al. 2022). The
+  function uses `beta_cost` only when `betas = TRUE`.
 
 - n_chains:
 
