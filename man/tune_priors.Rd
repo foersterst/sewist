@@ -18,9 +18,9 @@ contains the trait.}
 calculates sigma^2 with \code{\link[geiger:fitContinuous]{geiger::fitContinuous()}}. Otherwise, the function
 uses this value.}
 
-\item{cost}{A number. The cost, in log units, of one beta at the highest
-point of the beta prior. The function uses it only to show the threshold
-of each beta prior. Give the same value to \code{beta_cost} in \code{\link[=fit_fabric]{fit_fabric()}}.}
+\item{cost}{A number. The cost, in log units, of one beta. The function
+uses it only to show the threshold. Give the same value to \code{beta_cost} in
+\code{\link[=fit_fabric]{fit_fabric()}}.}
 
 \item{trend_scale}{A positive number. The function multiplies the standard
 deviation of the trend prior by this number. Use a value more than 1 for
@@ -34,10 +34,11 @@ A list, invisibly, with these elements:
 \itemize{
 \item \code{priors}: A list with the prior strings \code{beta} (the best distribution)
 and \code{trend}. Give it to \code{\link[=fit_fabric]{fit_fabric()}}.
-\item \code{threshold}: The threshold of the best beta prior, or \code{NA}.
+\item \code{threshold}: The threshold, \code{-cost}. It is the same for all the beta
+priors.
 \item \code{fits}: A tibble with one row for each beta distribution and the
 columns \code{distribution}, \code{loglik}, \code{best}, \code{shape}, \code{scale}, \code{meanlog},
-\code{sdlog}, \code{mode}, \code{prior} and \code{threshold}.
+\code{sdlog}, \code{mode} and \code{prior}.
 \item \code{trend}: A tibble with the columns \code{sigma2}, \code{tree_height} (\code{T}),
 \code{scale} (\code{trend_scale}), \code{sd} and \code{prior}.
 \item \code{bm}: A tibble with the Brownian motion fit: \code{sigma2}, \code{root} and
@@ -72,11 +73,11 @@ distance from the root to the tips.
 Give the result to \code{\link[=fit_fabric]{fit_fabric()}} in \code{priors = result$priors}.
 }
 \section{Beta prior}{
-The threshold is \verb{-cost - log(max density)}. \code{\link[=fit_fabric]{fit_fabric()}} calculates it
-in the same way from \code{beta_cost}. A gamma or Weibull prior with a shape
-below 1 has no highest point, so it has no threshold. You can't use such a
-prior with \code{\link[=fit_fabric]{fit_fabric()}}. If the best prior has this problem, the function
-tells you the best prior that you can use.
+The threshold is \code{-cost}. BayesTraits subtracts this cost from the log
+prior of each beta, in addition to the cost of the prior itself. The
+threshold is thus the same for all the distributions, and \code{\link[=fit_fabric]{fit_fabric()}}
+writes it from \code{beta_cost} in the same way. The default of 2 is the value
+that the \code{Fabric} command of BayesTraits uses.
 
 The parameters in the prior strings are in the order that BayesTraits
 expects: gamma shape and scale; Weibull scale and shape; lognormal mean and

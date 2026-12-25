@@ -16,9 +16,9 @@
 }
 \description{
 This method shows the result of \code{\link[=tune_priors]{tune_priors()}} in two sections. The beta
-prior section shows a table with the log-likelihood, the mode, the
-threshold and the prior string of each distribution. The best distribution
-is in green. The trend prior section shows the trend prior and how the
+prior section shows a table with the log-likelihood, the mode and the prior
+string of each distribution, and the threshold below it. The best
+distribution is in green. The trend prior section shows the trend prior and how the
 function calculated it. At the end, the method shows the code for the
 priors in \code{\link[=fit_fabric]{fit_fabric()}}.
 }

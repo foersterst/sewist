@@ -238,64 +238,6 @@
   file.path(tools::R_user_dir("sewist", "config"), "software.dcf")
 }
 
-#' Calculate the threshold for the beta prior
-#'
-#' The threshold gives one beta a cost of `cost` at the highest point of the
-#' beta prior: `-cost - log(max density)`. The BayesTraits parameters are:
-#' gamma shape scale; weibull scale shape; lognormal zeta sigma; uniform min
-#' max; exp mean.
-#'
-#' @param prior A string. The normalized beta prior.
-#' @param cost A number. The cost of one beta.
-#' @param call The environment of the function that the error message shows.
-#' @return A number. The threshold.
-#' @noRd
-.fabric_beta_threshold <- function(prior, cost, call = rlang::caller_env()) {
-  p <- stringr::str_split_1(prior, " ")
-  dist <- p[[1]]
-  a <- as.numeric(p[[2]])
-  b <- if (length(p) > 2) as.numeric(p[[3]]) else NA_real_
-  no_max <- function() {
-    cli::cli_abort(
-      c(
-        "The beta prior {.val {prior}} has no highest point (shape < 1), so the cost has no threshold.",
-        "i" = "Use a prior with a shape of 1 or more."
-      ),
-      call = call
-    )
-  }
-  log_max <- switch(dist,
-    gamma = {
-      if (a < 1) {
-        no_max()
-      }
-      stats::dgamma((a - 1) * b, shape = a, scale = b, log = TRUE)
-    },
-    weibull = {
-      if (b < 1) {
-        no_max()
-      }
-      stats::dweibull(
-        a * ((b - 1) / b)^(1 / b),
-        shape = b,
-        scale = a,
-        log = TRUE
-      )
-    },
-    lognormal = stats::dlnorm(exp(a - b^2), meanlog = a, sdlog = b, log = TRUE),
-    uniform = -log(b - a),
-    exp = -log(a),
-    cli::cli_abort(
-      c(
-        "Can't calculate the threshold for a {.val {dist}} beta prior.",
-        "i" = "Use a gamma, Weibull, lognormal, uniform or exponential prior."
-      ),
-      call = call
-    )
-  )
-  -cost - log_max
-}
-
 #' Find the full path of one program
 #'
 #' @param program A string. The name of the program, without the `.exe`

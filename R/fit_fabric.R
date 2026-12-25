@@ -31,13 +31,12 @@
 #'   give `beta` when `betas = TRUE`. The default of `scalar` is
 #'   `"gamma 1.2 5.0"`. The default of `trend` is `"normal 0 1"`. These are the
 #'   BayesTraits defaults.
-#' @param beta_cost A number. The cost, in log units, of one beta at the
-#'   highest point of the beta prior. The BayesTraits manual recommends a cost
-#'   of 2 or more. The function changes the cost into the BayesTraits
-#'   threshold, `-beta_cost - log(max density)`. Then it writes the threshold
-#'   in the `RJThreshold FabricBeta` command. This works for gamma, Weibull,
-#'   lognormal, uniform and exponential priors. The function uses `beta_cost`
-#'   only when `betas = TRUE`.
+#' @param beta_cost A number. The cost, in log units, of one beta. BayesTraits
+#'   subtracts this cost from the log prior of each beta, in addition to the
+#'   cost of the prior itself. The function writes it as
+#'   `RJThreshold FabricBeta -beta_cost`. The default of 2 is the value that
+#'   the `Fabric` command of BayesTraits uses (Pagel et al. 2022). The
+#'   function uses `beta_cost` only when `betas = TRUE`.
 #' @param n_chains A whole number. The number of independent MCMC chains.
 #' @param ncores A whole number. The number of chains to run at the same time.
 #' @param iterations A whole number. The number of MCMC iterations after the
@@ -238,9 +237,9 @@ fit_fabric <- function(
   priors <- .check_priors(priors, betas = betas, scalars = scalars, trend = trend)
   beta_threshold <- NA_real_
   if (betas) {
-    beta_threshold <- .fabric_beta_threshold(priors$beta, beta_cost)
+    beta_threshold <- -beta_cost
     cli::cli_inform(c(
-      "i" = "Using {.code RJThreshold FabricBeta {signif(beta_threshold, 7)}} (a cost of {beta_cost} at the highest point of the beta prior)."
+      "i" = "Using {.code RJThreshold FabricBeta {signif(beta_threshold, 7)}} (a cost of {beta_cost} log unit{?s} for each beta)."
     ))
   }
   if (lock_model && (is.null(stones) || (!betas && !scalars))) {
@@ -713,6 +712,9 @@ fit_fabric <- function(
 #' @param betas,scalars,trend `TRUE` or `FALSE`. The parts of the model.
 #' @param priors A named list of normalized prior strings.
 #' @param beta_threshold A number. The threshold for `RJThreshold FabricBeta`.
+#'   This command must stay after `Fabric`, because `Fabric` sets the
+#'   threshold to -2 and BayesTraits reads the commands in sequence. If the
+#'   two commands change places, BayesTraits ignores this threshold.
 #' @param iterations A whole number. The total number of iterations, with the
 #'   burn-in.
 #' @param burnin,sample Whole numbers. The burn-in and the sampling frequency.
