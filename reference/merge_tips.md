@@ -1,10 +1,9 @@
-# Merge sister species that have very short terminal branches
+# Remove sister species that have very short terminal branches
 
 `merge_tips()` finds pairs of sister species in which both terminal
-branches are shorter than `threshold`. It replaces each pair with one
-tip. The trait value of the new tip is the mean of the values of the
-species in it. The function repeats this until no pair of sister species
-has two branches that are shorter than `threshold`.
+branches are shorter than `threshold`. For each pair, it keeps one tip
+or no tip, as `method` tells it. The function repeats this until no pair
+of sister species has two branches that are shorter than `threshold`.
 
 Use the function if the Fabric models have problems with very short
 terminal branches in your tree.
@@ -12,7 +11,13 @@ terminal branches in your tree.
 ## Usage
 
 ``` r
-merge_tips(tree, data, threshold, print = TRUE)
+merge_tips(
+  tree,
+  data,
+  threshold,
+  method = c("drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
+  print = TRUE
+)
 ```
 
 ## Arguments
@@ -33,9 +38,24 @@ merge_tips(tree, data, threshold, print = TRUE)
 
 - threshold:
 
-  A number that is more than 0. The function merges two sister species
-  if both terminal branches are shorter than this number. Give it in the
-  units of the branch lengths of `tree`.
+  A number that is more than 0. The function uses a pair of sister
+  species if both terminal branches are shorter than this number. Give
+  it in the units of the branch lengths of `tree`.
+
+- method:
+
+  A string. What to do with each pair:
+
+  - `"drop_avg"`: Keep one tip and give it the mean of the values of the
+    species in it.
+
+  - `"drop_x0"`: Keep the species whose value is nearest to `x0`, the
+    root value of the Brownian motion fit. Remove the other species.
+
+  - `"drop_tip"`: Keep one species of the pair at random. Remove the
+    other species.
+
+  - `"drop_cherry"`: Remove both species of the pair.
 
 - print:
 
@@ -51,8 +71,10 @@ A list, invisibly, with these elements:
   The rows go from the shortest branch to the longest branch.
 
 - `merged_data`: A tibble with the columns `species`, `trait` and
-  `anc_node`, one row for each tip after the merges. The rows are in the
-  order of the tips of `pruned_tree`.
+  `anc_node`, one row for each tip that stays. The rows are in the order
+  of the tips of `pruned_tree`. With `method = "drop_avg"`, `trait` is
+  the mean of the species in the tip. With the other methods, it is the
+  value of the species that stays.
 
 - `pruned_tree`: The tree with the merged tips.
 
@@ -73,11 +95,32 @@ The BayesTraits manual says that very short terminal branches can cause
 problems in the Fabric models, but it does not give a threshold. Look at
 the `branch_length` column of `original_data` to select one.
 
-The function merges two species only if both terminal branches are
-shorter than `threshold`. Thus, it does not put a species with a long
-branch together with a species with a short branch. A short branch whose
-sister is a long branch or a clade stays in the tree. The summary shows
-these branches.
+The function uses a pair only if both terminal branches are shorter than
+`threshold`. Thus, it does not touch a species with a long branch. A
+short branch whose sister is a long branch or a clade stays in the tree.
+The summary shows these branches.
+
+## The methods
+
+`"drop_avg"` keeps all the data, but it makes the variance of the trait
+smaller, because a mean varies less than the values that make it.
+
+`"drop_x0"` removes the species of each pair that is further from the
+root value `x0` of
+[`geiger::fitContinuous()`](https://rdrr.io/pkg/geiger/man/fitContinuous.html).
+The function fits Brownian motion one time, on the tree and the data
+that you give it, before it removes anything. This method removes the
+more extreme species of each pair. Thus, it can also remove the large
+changes that the Fabric models look for. Use it only if you think that
+the extreme value is an error.
+
+`"drop_tip"` keeps one species at random. Use
+[`set.seed()`](https://rdrr.io/r/base/Random.html) before the function
+for the same result each time. This method does not move the values
+towards the mean, but a different seed gives a different data set.
+
+`"drop_cherry"` removes both species. This is the method that removes
+the most data, but it does not change the values that stay.
 
 [`ape::drop.tip()`](https://rdrr.io/pkg/ape/man/drop.tip.html) joins the
 branches. The branch of the new tip is therefore the branch of the
