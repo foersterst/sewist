@@ -1,11 +1,10 @@
-#' Merge sister species that have very short terminal branches
+#' Remove sister species that have very short terminal branches
 #'
 #' @description
 #' `merge_tips()` finds pairs of sister species in which both terminal
-#' branches are shorter than `threshold`. It replaces each pair with one tip.
-#' The trait value of the new tip is the mean of the values of the species in
-#' it. The function repeats this until no pair of sister species has two
-#' branches that are shorter than `threshold`.
+#' branches are shorter than `threshold`. For each pair, it keeps one tip or
+#' no tip, as `method` tells it. The function repeats this until no pair of
+#' sister species has two branches that are shorter than `threshold`.
 #'
 #' Use the function if the Fabric models have problems with very short
 #' terminal branches in your tree.
@@ -15,9 +14,17 @@
 #' @param data A data frame. The first column contains the species names. The
 #'   second column contains the trait. The species must be the same as the
 #'   tips of `tree`. Use [check_data()] first.
-#' @param threshold A number that is more than 0. The function merges two
+#' @param threshold A number that is more than 0. The function uses a pair of
 #'   sister species if both terminal branches are shorter than this number.
 #'   Give it in the units of the branch lengths of `tree`.
+#' @param method A string. What to do with each pair:
+#'   * `"drop_avg"`: Keep one tip and give it the mean of the values of the
+#'     species in it.
+#'   * `"drop_x0"`: Keep the species whose value is nearest to `x0`, the root
+#'     value of the Brownian motion fit. Remove the other species.
+#'   * `"drop_tip"`: Keep one species of the pair at random. Remove the other
+#'     species.
+#'   * `"drop_cherry"`: Remove both species of the pair.
 #' @param print `TRUE` or `FALSE`. If `TRUE`, the function shows a summary of
 #'   the changes in the console.
 #'
@@ -26,11 +33,29 @@
 #' problems in the Fabric models, but it does not give a threshold. Look at
 #' the `branch_length` column of `original_data` to select one.
 #'
-#' The function merges two species only if both terminal branches are shorter
-#' than `threshold`. Thus, it does not put a species with a long branch
-#' together with a species with a short branch. A short branch whose sister is
-#' a long branch or a clade stays in the tree. The summary shows these
-#' branches.
+#' The function uses a pair only if both terminal branches are shorter than
+#' `threshold`. Thus, it does not touch a species with a long branch. A short
+#' branch whose sister is a long branch or a clade stays in the tree. The
+#' summary shows these branches.
+#'
+#' # The methods
+#'
+#' `"drop_avg"` keeps all the data, but it makes the variance of the trait
+#' smaller, because a mean varies less than the values that make it.
+#'
+#' `"drop_x0"` removes the species of each pair that is further from the root
+#' value `x0` of [geiger::fitContinuous()]. The function fits Brownian motion
+#' one time, on the tree and the data that you give it, before it removes
+#' anything. This method removes the more extreme species of each pair. Thus,
+#' it can also remove the large changes that the Fabric models look for. Use
+#' it only if you think that the extreme value is an error.
+#'
+#' `"drop_tip"` keeps one species at random. Use [set.seed()] before the
+#' function for the same result each time. This method does not move the
+#' values towards the mean, but a different seed gives a different data set.
+#'
+#' `"drop_cherry"` removes both species. This is the method that removes the
+#' most data, but it does not change the values that stay.
 #'
 #' [ape::drop.tip()] joins the branches. The branch of the new tip is
 #' therefore the branch of the species that stays, plus the branch that goes
@@ -52,8 +77,10 @@
 #'     `branch_length` and `trait`, one row for each species of the input. The
 #'     rows go from the shortest branch to the longest branch.
 #'   * `merged_data`: A tibble with the columns `species`, `trait` and
-#'     `anc_node`, one row for each tip after the merges. The rows are in the
-#'     order of the tips of `pruned_tree`.
+#'     `anc_node`, one row for each tip that stays. The rows are in the order
+#'     of the tips of `pruned_tree`. With `method = "drop_avg"`, `trait` is
+#'     the mean of the species in the tip. With the other methods, it is the
+#'     value of the species that stays.
 #'   * `pruned_tree`: The tree with the merged tips.
 #'
 #'   `anc_node` is the index of the node that is the ancestor of the species.
@@ -72,7 +99,13 @@
 #' @examples
 #' merged <- merge_tips(diplocentrus$tree, diplocentrus$data, threshold = 2)
 #' merged$original_data
-merge_tips <- function(tree, data, threshold, print = TRUE) {
+merge_tips <- function(
+  tree,
+  data,
+  threshold,
+  method = c("drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
+  print = TRUE
+) {
   tree <- .check_tree(tree)
   data <- .validate_data(data, tree)
   if (
@@ -83,6 +116,7 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
   ) {
     cli::cli_abort("{.arg threshold} must be one number that is more than 0.")
   }
+  method <- rlang::arg_match(method)
   .check_flag(print)
 
   traits <- stats::setNames(data$trait, data$species)
@@ -95,26 +129,42 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
   )
   original_data <- original_data[order(original_data$branch_length), ]
 
+  x0 <- NA_real_
+  if (method == "drop_x0") {
+    cli::cli_progress_step("Fitting Brownian motion with {.fn geiger::fitContinuous}")
+    x0 <- .fit_bm(tree, data)$root
+    cli::cli_progress_done()
+  }
+
   members <- stats::setNames(as.list(tree$tip.label), tree$tip.label)
   n_before <- length(tree$tip.label)
-  cli::cli_progress_bar("Merging tips", total = NA)
+  records <- list()
+  label <- if (method == "drop_avg") "Merging tips" else "Removing tips"
+  cli::cli_progress_bar(label, total = NA)
   repeat {
     cherries <- .short_cherries(tree, threshold)
     if (length(cherries) == 0) {
       break
     }
-    for (pair in cherries) {
-      members[[pair$kept]] <- c(members[[pair$kept]], members[[pair$dropped]])
+    pairs <- purrr::map(cherries, \(x) .pick_tips(x, method, traits, x0))
+    for (pair in pairs) {
+      if (method == "drop_avg") {
+        members[[pair$kept]] <- c(
+          members[[pair$kept]],
+          unlist(members[pair$dropped], use.names = FALSE)
+        )
+      }
+      members[pair$dropped] <- NULL
     }
-    members[purrr::map_chr(cherries, "dropped")] <- NULL
-    tree <- ape::drop.tip(tree, purrr::map_chr(cherries, "dropped"))
+    records <- c(records, pairs)
+    tree <- ape::drop.tip(tree, unlist(purrr::map(pairs, "dropped")))
     cli::cli_progress_update()
   }
   cli::cli_progress_done()
 
   if (length(tree$tip.label) < 3) {
     cli::cli_abort(c(
-      "Only {length(tree$tip.label)} tip{?s} {cli::qty(length(tree$tip.label))}{?is/are} left after the merges.",
+      "Only {length(tree$tip.label)} tip{?s} {cli::qty(length(tree$tip.label))}{?is/are} left.",
       "i" = "The model needs 3 or more tips. Use a smaller {.arg threshold}."
     ))
   }
@@ -126,10 +176,12 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
     anc_node = unname(.tip_parents(tree))
   )
   lengths_after <- .tip_lengths(tree)
-  groups <- purrr::keep(members[tree$tip.label], \(x) length(x) > 1)
   if (print) {
     .report_merge(
-      groups = groups,
+      records = records,
+      method = method,
+      x0 = x0,
+      groups = purrr::keep(members[tree$tip.label], \(x) length(x) > 1),
       threshold = threshold,
       n_before = n_before,
       lengths_before = lengths_before,
@@ -145,17 +197,51 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
 
 # Internals --------------------------------------------------------------
 
+#' Choose which species of a pair stays
+#'
+#' @param species A character vector with the names of the two species, in
+#'   alphabetical order (C locale).
+#' @param method A string: `"drop_avg"`, `"drop_x0"`, `"drop_tip"` or
+#'   `"drop_cherry"`.
+#' @param traits A named numeric vector with the value of each species.
+#' @param x0 A number. The root value of the Brownian motion fit, for
+#'   `"drop_x0"`. It is `NA` for the other methods.
+#' @return A list with the elements `kept` (the name of the species that
+#'   stays, or `NA` for `"drop_cherry"`) and `dropped` (the names of the
+#'   species that go).
+#' @noRd
+.pick_tips <- function(species, method, traits, x0) {
+  if (method == "drop_cherry") {
+    return(list(kept = NA_character_, dropped = species))
+  }
+  if (method == "drop_x0") {
+    keep <- which.min(abs(traits[species] - x0))
+  } else if (method == "drop_tip") {
+    keep <- sample.int(2, 1)
+  } else {
+    keep <- 1
+  }
+  list(kept = species[[keep]], dropped = species[-keep])
+}
+
 #' Show the changes that merge_tips() made
 #'
-#' @param groups A named list. For each merged tip, the names of the original
-#'   species in it.
+#' @param records A list with one element for each pair that the function
+#'   used: `kept` and `dropped`.
+#' @param method A string. The method of `merge_tips()`.
+#' @param x0 A number. The root value of the Brownian motion fit, or `NA`.
+#' @param groups A named list. For `"drop_avg"`, the names of the original
+#'   species in each tip that holds more than one species.
 #' @param threshold A number. The threshold of the terminal branches.
-#' @param n_before A whole number. The number of species before the merges.
+#' @param n_before A whole number. The number of species before the changes.
 #' @param lengths_before,lengths_after Named numeric vectors with the lengths
-#'   of the terminal branches before and after the merges.
+#'   of the terminal branches before and after the changes.
 #' @return `NULL`, invisibly.
 #' @noRd
 .report_merge <- function(
+  records,
+  method,
+  x0,
   groups,
   threshold,
   n_before,
@@ -166,39 +252,59 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
   short_before <- names(lengths_before)[lengths_before < threshold]
   short_after <- names(lengths_after)[lengths_after < threshold]
   limit <- stringr::str_trim(.format_number(threshold))
-  if (length(groups) == 0) {
+  stayed <- function() {
+    if (length(short_after) == 0) {
+      return(invisible())
+    }
+    cli::cli_alert_info(
+      "{length(short_after)} terminal branch{?es} {?is/are} still shorter than {limit}, because {?its/their} sister is a long branch or a clade: {.val {short_after}}."
+    )
+  }
+  if (length(records) == 0) {
     cli::cli_alert_success(
       "No two sister species have terminal branches shorter than {limit}. The data and the tree did not change."
     )
-    if (length(short_after) > 0) {
-      cli::cli_alert_info(
-        "{length(short_after)} terminal branch{?es} {?is/are} shorter than {limit}, but {?its/their} sister is a long branch or a clade: {.val {short_after}}."
-      )
-    }
+    stayed()
     return(invisible())
   }
-  cli::cli_rule(left = "Merged tips")
+  cli::cli_rule(left = "Short terminal branches")
   cli::cli_alert_warning(
     "{length(short_before)} terminal branch{?es} {?was/were} shorter than {limit}."
   )
-  cli::cli_alert_success(
-    "Merged {n_before - n_after + length(groups)} species into {length(groups)} tip{?s}:"
-  )
-  details <- purrr::imap_chr(groups, \(species, kept) {
-    cli::format_inline(
-      "{.val {kept}}: the mean of {length(species)} species ({.val {species}})."
+  if (method == "drop_avg") {
+    cli::cli_alert_success(
+      "Merged {n_before - n_after + length(groups)} species into {length(groups)} tip{?s}:"
     )
-  })
+    details <- purrr::imap_chr(groups, \(species, kept) {
+      cli::format_inline(
+        "{.val {kept}}: the mean of {length(species)} species ({.val {species}})."
+      )
+    })
+  } else {
+    reason <- switch(method,
+      drop_x0 = cli::format_inline(
+        ", the species of each pair that is further from x0 = {stringr::str_trim(.format_number(x0))}"
+      ),
+      drop_tip = ", one species of each pair at random",
+      drop_cherry = ", both species of each pair"
+    )
+    cli::cli_alert_success("Removed {n_before - n_after} species{reason}:")
+    details <- purrr::map_chr(records, \(pair) {
+      if (is.na(pair$kept)) {
+        cli::format_inline("Removed {.val {pair$dropped}}.")
+      } else {
+        cli::format_inline(
+          "Kept {.val {pair$kept}}, removed {.val {pair$dropped}}."
+        )
+      }
+    })
+  }
   cli::cli_bullets(stats::setNames(details, rep(" ", length(details))))
   shortest <- stringr::str_trim(.format_number(min(lengths_after)))
   cli::cli_alert_info(
     "{n_after} tip{?s} remain. The shortest terminal branch is now {shortest}."
   )
-  if (length(short_after) > 0) {
-    cli::cli_alert_info(
-      "{length(short_after)} terminal branch{?es} {?is/are} still shorter than {limit}, because {?its/their} sister is a long branch or a clade: {.val {short_after}}."
-    )
-  }
+  stayed()
   cli::cli_alert_success("Use the returned data and tree in {.fn fit_fabric}:")
   cli::cli_code(c(
     "merged <- merge_tips(tree, data, threshold)",
@@ -211,9 +317,9 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
 #'
 #' @param tree An `ape::phylo` tree.
 #' @param threshold A number. The threshold of the terminal branches.
-#' @return A list with one element for each pair: `kept`, the first species in
-#'   alphabetical order (C locale), and `dropped`, the other species. The list
-#'   is empty if no pair has two branches that are shorter than `threshold`.
+#' @return A list with one character vector for each pair: the names of the
+#'   two species, in alphabetical order (C locale). The list is empty if no
+#'   pair has two branches that are shorter than `threshold`.
 #' @noRd
 .short_cherries <- function(tree, threshold) {
   is_tip <- tree$edge[, 2] <= length(tree$tip.label)
@@ -223,8 +329,7 @@ merge_tips <- function(tree, data, threshold, print = TRUE) {
   pairs <- split(seq_along(parent), parent)
   pairs <- purrr::keep(pairs, \(i) length(i) == 2 && all(short[i]))
   unname(purrr::map(pairs, \(i) {
-    species <- sort(tree$tip.label[child[i]], method = "radix")
-    list(kept = species[[1]], dropped = species[[2]])
+    sort(tree$tip.label[child[i]], method = "radix")
   }))
 }
 

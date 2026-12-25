@@ -296,6 +296,22 @@
   list(path = NA_character_, source = NA_character_)
 }
 
+#' Fit Brownian motion with geiger
+#'
+#' @param tree The checked `ape::phylo` tree.
+#' @param data The checked data frame with the columns `species` and `trait`.
+#' @return A tibble with the columns `sigma2`, `root` and `loglik`.
+#' @noRd
+.fit_bm <- function(tree, data) {
+  x <- stats::setNames(data$trait, data$species)
+  fit <- geiger::fitContinuous(tree, x, model = "BM")
+  tibble::tibble(
+    sigma2 = fit$opt$sigsq,
+    root = fit$opt$z0,
+    loglik = fit$opt$lnL
+  )
+}
+
 #' Align the cells of one table column
 #'
 #' @param header A string. The column header.

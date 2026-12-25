@@ -2,9 +2,15 @@
 % Please edit documentation in R/merge_tips.R
 \name{merge_tips}
 \alias{merge_tips}
-\title{Merge sister species that have very short terminal branches}
+\title{Remove sister species that have very short terminal branches}
 \usage{
-merge_tips(tree, data, threshold, print = TRUE)
+merge_tips(
+  tree,
+  data,
+  threshold,
+  method = c("drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
+  print = TRUE
+)
 }
 \arguments{
 \item{tree}{A rooted, fully bifurcating \code{ape::phylo} tree with branch
@@ -14,9 +20,20 @@ lengths.}
 second column contains the trait. The species must be the same as the
 tips of \code{tree}. Use \code{\link[=check_data]{check_data()}} first.}
 
-\item{threshold}{A number that is more than 0. The function merges two
+\item{threshold}{A number that is more than 0. The function uses a pair of
 sister species if both terminal branches are shorter than this number.
 Give it in the units of the branch lengths of \code{tree}.}
+
+\item{method}{A string. What to do with each pair:
+\itemize{
+\item \code{"drop_avg"}: Keep one tip and give it the mean of the values of the
+species in it.
+\item \code{"drop_x0"}: Keep the species whose value is nearest to \code{x0}, the root
+value of the Brownian motion fit. Remove the other species.
+\item \code{"drop_tip"}: Keep one species of the pair at random. Remove the other
+species.
+\item \code{"drop_cherry"}: Remove both species of the pair.
+}}
 
 \item{print}{\code{TRUE} or \code{FALSE}. If \code{TRUE}, the function shows a summary of
 the changes in the console.}
@@ -28,8 +45,10 @@ A list, invisibly, with these elements:
 \code{branch_length} and \code{trait}, one row for each species of the input. The
 rows go from the shortest branch to the longest branch.
 \item \code{merged_data}: A tibble with the columns \code{species}, \code{trait} and
-\code{anc_node}, one row for each tip after the merges. The rows are in the
-order of the tips of \code{pruned_tree}.
+\code{anc_node}, one row for each tip that stays. The rows are in the order
+of the tips of \code{pruned_tree}. With \code{method = "drop_avg"}, \code{trait} is
+the mean of the species in the tip. With the other methods, it is the
+value of the species that stays.
 \item \code{pruned_tree}: The tree with the merged tips.
 }
 
@@ -44,10 +63,9 @@ column, and tells you that it ignores \code{anc_node}.
 }
 \description{
 \code{merge_tips()} finds pairs of sister species in which both terminal
-branches are shorter than \code{threshold}. It replaces each pair with one tip.
-The trait value of the new tip is the mean of the values of the species in
-it. The function repeats this until no pair of sister species has two
-branches that are shorter than \code{threshold}.
+branches are shorter than \code{threshold}. For each pair, it keeps one tip or
+no tip, as \code{method} tells it. The function repeats this until no pair of
+sister species has two branches that are shorter than \code{threshold}.
 
 Use the function if the Fabric models have problems with very short
 terminal branches in your tree.
@@ -57,11 +75,28 @@ The BayesTraits manual says that very short terminal branches can cause
 problems in the Fabric models, but it does not give a threshold. Look at
 the \code{branch_length} column of \code{original_data} to select one.
 
-The function merges two species only if both terminal branches are shorter
-than \code{threshold}. Thus, it does not put a species with a long branch
-together with a species with a short branch. A short branch whose sister is
-a long branch or a clade stays in the tree. The summary shows these
-branches.
+The function uses a pair only if both terminal branches are shorter than
+\code{threshold}. Thus, it does not touch a species with a long branch. A short
+branch whose sister is a long branch or a clade stays in the tree. The
+summary shows these branches.
+}
+\section{The methods}{
+\code{"drop_avg"} keeps all the data, but it makes the variance of the trait
+smaller, because a mean varies less than the values that make it.
+
+\code{"drop_x0"} removes the species of each pair that is further from the root
+value \code{x0} of \code{\link[geiger:fitContinuous]{geiger::fitContinuous()}}. The function fits Brownian motion
+one time, on the tree and the data that you give it, before it removes
+anything. This method removes the more extreme species of each pair. Thus,
+it can also remove the large changes that the Fabric models look for. Use
+it only if you think that the extreme value is an error.
+
+\code{"drop_tip"} keeps one species at random. Use \code{\link[=set.seed]{set.seed()}} before the
+function for the same result each time. This method does not move the
+values towards the mean, but a different seed gives a different data set.
+
+\code{"drop_cherry"} removes both species. This is the method that removes the
+most data, but it does not change the values that stay.
 
 \code{\link[ape:drop.tip]{ape::drop.tip()}} joins the branches. The branch of the new tip is
 therefore the branch of the species that stays, plus the branch that goes
@@ -78,6 +113,7 @@ order (C locale), as in \code{\link[=check_data]{check_data()}}. If the function
 the value of the new tip is the mean of all the original species in it, not
 the mean of the means.
 }
+
 \examples{
 merged <- merge_tips(diplocentrus$tree, diplocentrus$data, threshold = 2)
 merged$original_data
