@@ -16,9 +16,9 @@
 }
 \description{
 This method shows a summary of the result of \code{\link[=summarise_stones]{summarise_stones()}}: the log
-marginal likelihood of each chain, the mean, the standard deviation, the
-minimum, the maximum and the range. It also shows the chain that is most
-different from the mean.
+marginal likelihood of each chain, the mean, the standard error of the
+mean, the standard deviation, the minimum, the maximum and the range. It
+also shows the chain that is most different from the mean.
 
 If the tibble does not have the columns \code{chain} and \code{lml}, the method shows
 the tibble as usual.

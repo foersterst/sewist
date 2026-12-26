@@ -12,13 +12,15 @@ for each chain. For example, the \code{path} column of the rows of
 \code{\link[=fit_fabric]{fit_fabric()}} where \code{file} is \code{"Stones"}.}
 
 \item{print}{\code{TRUE} or \code{FALSE}. If \code{TRUE}, the function shows a summary in
-the console: the mean, the standard deviation, the minimum, the maximum and
-the range of the log marginal likelihoods, and the chain that is most
-different from the mean.}
+the console: the mean, the standard error of the mean, the standard
+deviation, the minimum, the maximum and the range of the log marginal
+likelihoods, and the chain that is most different from the mean.}
 }
 \value{
 A tibble with one row for each chain, invisibly. The tibble has the
-columns \code{chain} and \code{lml} (the log marginal likelihood).
+columns \code{chain} and \code{lml} (the log marginal likelihood). The attribute
+\code{se} holds the standard error of the mean of \code{lml}. It is \code{NA} if there
+is only one chain. Get it with \code{attr(x, "se")}.
 }
 \description{
 \code{summarise_stones()} reads the \code{Stones} files of one or more MCMC chains.
@@ -31,6 +33,15 @@ Use the log marginal likelihoods to compare models with Bayes factors. The
 log marginal likelihoods of the chains of one model must be similar. If one
 chain is very different from the other chains, run more chains or make the
 chains longer.
+
+With the \code{RJLockModel} command, which \code{\link[=fit_fabric]{fit_fabric()}} writes when
+\code{lock_model = TRUE}, each chain calculates its log marginal likelihood for
+the model that it had at its last iteration. The chains thus give different
+values. The standard error of the mean, \code{sd / sqrt(n)}, shows how precise
+the mean of the chains is. Compare it with the difference between the
+models: the difference must be much larger than the standard error. More
+chains make the standard error smaller, but they do not remove an error
+that comes from chains that did not converge.
 }
 \examples{
 \dontrun{
