@@ -61,15 +61,17 @@ for each chain. For example, the <code>path</code> column of the rows of
 
 <dt id="arg-print">print<a class="anchor" aria-label="anchor" href="#arg-print"></a></dt>
 <dd><p><code>TRUE</code> or <code>FALSE</code>. If <code>TRUE</code>, the function shows a summary in
-the console: the mean, the standard deviation, the minimum, the maximum and
-the range of the log marginal likelihoods, and the chain that is most
-different from the mean.</p></dd>
+the console: the mean, the standard error of the mean, the standard
+deviation, the minimum, the maximum and the range of the log marginal
+likelihoods, and the chain that is most different from the mean.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble with one row for each chain, invisibly. The tibble has the
-columns <code>chain</code> and <code>lml</code> (the log marginal likelihood).</p>
+columns <code>chain</code> and <code>lml</code> (the log marginal likelihood). The attribute
+<code>se</code> holds the standard error of the mean of <code>lml</code>. It is <code>NA</code> if there
+is only one chain. Get it with <code>attr(x, "se")</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -77,6 +79,14 @@ columns <code>chain</code> and <code>lml</code> (the log marginal likelihood).</
 log marginal likelihoods of the chains of one model must be similar. If one
 chain is very different from the other chains, run more chains or make the
 chains longer.</p>
+<p>With the <code>RJLockModel</code> command, which <code><a href="fit_fabric.html">fit_fabric()</a></code> writes when
+<code>lock_model = TRUE</code>, each chain calculates its log marginal likelihood for
+the model that it had at its last iteration. The chains thus give different
+values. The standard error of the mean, <code>sd / sqrt(n)</code>, shows how precise
+the mean of the chains is. Compare it with the difference between the
+models: the difference must be much larger than the standard error. More
+chains make the standard error smaller, but they do not remove an error
+that comes from chains that did not converge.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

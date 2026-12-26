@@ -107,9 +107,9 @@ uses this value.</p></dd>
 
 
 <dt id="arg-cost">cost<a class="anchor" aria-label="anchor" href="#arg-cost"></a></dt>
-<dd><p>A number. The cost, in log units, of one beta. The function
-uses it only to show the threshold. Give the same value to <code>beta_cost</code> in
-<code><a href="fit_fabric.html">fit_fabric()</a></code>.</p></dd>
+<dd><p>A number. The cost, in log units, of one beta at the highest
+point of the beta prior. The function uses it only to show the threshold
+of each beta prior. Give the same value to <code>beta_cost</code> in <code><a href="fit_fabric.html">fit_fabric()</a></code>.</p></dd>
 
 
 <dt id="arg-trend-scale">trend_scale<a class="anchor" aria-label="anchor" href="#arg-trend-scale"></a></dt>
@@ -127,11 +127,10 @@ the console.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list, invisibly, with these elements:</p><ul><li><p><code>priors</code>: A list with the prior strings <code>beta</code> (the best distribution)
 and <code>trend</code>. Give it to <code><a href="fit_fabric.html">fit_fabric()</a></code>.</p></li>
-<li><p><code>threshold</code>: The threshold, <code>-cost</code>. It is the same for all the beta
-priors.</p></li>
+<li><p><code>threshold</code>: The threshold of the best beta prior, or <code>NA</code>.</p></li>
 <li><p><code>fits</code>: A tibble with one row for each beta distribution and the
 columns <code>distribution</code>, <code>loglik</code>, <code>best</code>, <code>shape</code>, <code>scale</code>, <code>meanlog</code>,
-<code>sdlog</code>, <code>mode</code> and <code>prior</code>.</p></li>
+<code>sdlog</code>, <code>mode</code>, <code>prior</code> and <code>threshold</code>.</p></li>
 <li><p><code>trend</code>: A tibble with the columns <code>sigma2</code>, <code>tree_height</code> (<code>T</code>),
 <code>scale</code> (<code>trend_scale</code>), <code>sd</code> and <code>prior</code>.</p></li>
 <li><p><code>bm</code>: A tibble with the Brownian motion fit: <code>sigma2</code>, <code>root</code> and
@@ -144,11 +143,17 @@ grid of values, for plots. The columns are <code>distribution</code>, <code>x</c
 </ul></div>
     <div class="section level2">
     <h2 id="beta-prior">Beta prior<a class="anchor" aria-label="anchor" href="#beta-prior"></a></h2>
-    <p>The threshold is <code>-cost</code>. BayesTraits subtracts this cost from the log
-prior of each beta, in addition to the cost of the prior itself. The
-threshold is thus the same for all the distributions, and <code><a href="fit_fabric.html">fit_fabric()</a></code>
-writes it from <code>beta_cost</code> in the same way. The default of 2 is the value
-that the <code>Fabric</code> command of BayesTraits uses.</p>
+    <p>The threshold is <code>-cost - log(max density)</code>. <code><a href="fit_fabric.html">fit_fabric()</a></code> calculates it
+in the same way from <code>beta_cost</code>. It makes the cost of a beta exactly
+<code>cost</code> at the most probable value of the prior, and more for all the other
+values. The threshold is thus different for each distribution. A gamma or
+Weibull prior with a shape below 1 has no highest point, so it has no
+threshold. You can't use such a prior with <code><a href="fit_fabric.html">fit_fabric()</a></code>. If the best
+prior has this problem, the function tells you the best prior that you can
+use.</p>
+<p>The <code>Fabric</code> command of BayesTraits uses a flat threshold of -2 in place of
+this calculation. The cost of a beta is then <code>2 - log(max density)</code>, which
+is usually not 2.</p>
 <p>The parameters in the prior strings are in the order that BayesTraits
 expects: gamma shape and scale; Weibull scale and shape; lognormal mean and
 standard deviation of the log values.</p>

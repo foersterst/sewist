@@ -56,8 +56,9 @@ tune_priors(tree, data, sigma2 = NULL, cost = 2, trend_scale = 1, print = TRUE)
 
 - cost:
 
-  A number. The cost, in log units, of one beta. The function uses it
-  only to show the threshold. Give the same value to `beta_cost` in
+  A number. The cost, in log units, of one beta at the highest point of
+  the beta prior. The function uses it only to show the threshold of
+  each beta prior. Give the same value to `beta_cost` in
   [`fit_fabric()`](https://foersterst.github.io/sewist/reference/fit_fabric.md).
 
 - trend_scale:
@@ -79,12 +80,11 @@ A list, invisibly, with these elements:
   and `trend`. Give it to
   [`fit_fabric()`](https://foersterst.github.io/sewist/reference/fit_fabric.md).
 
-- `threshold`: The threshold, `-cost`. It is the same for all the beta
-  priors.
+- `threshold`: The threshold of the best beta prior, or `NA`.
 
 - `fits`: A tibble with one row for each beta distribution and the
   columns `distribution`, `loglik`, `best`, `shape`, `scale`, `meanlog`,
-  `sdlog`, `mode` and `prior`.
+  `sdlog`, `mode`, `prior` and `threshold`.
 
 - `trend`: A tibble with the columns `sigma2`, `tree_height` (`T`),
   `scale` (`trend_scale`), `sd` and `prior`.
@@ -101,12 +101,20 @@ A list, invisibly, with these elements:
 
 ## Beta prior
 
-The threshold is `-cost`. BayesTraits subtracts this cost from the log
-prior of each beta, in addition to the cost of the prior itself. The
-threshold is thus the same for all the distributions, and
+The threshold is `-cost - log(max density)`.
 [`fit_fabric()`](https://foersterst.github.io/sewist/reference/fit_fabric.md)
-writes it from `beta_cost` in the same way. The default of 2 is the
-value that the `Fabric` command of BayesTraits uses.
+calculates it in the same way from `beta_cost`. It makes the cost of a
+beta exactly `cost` at the most probable value of the prior, and more
+for all the other values. The threshold is thus different for each
+distribution. A gamma or Weibull prior with a shape below 1 has no
+highest point, so it has no threshold. You can't use such a prior with
+[`fit_fabric()`](https://foersterst.github.io/sewist/reference/fit_fabric.md).
+If the best prior has this problem, the function tells you the best
+prior that you can use.
+
+The `Fabric` command of BayesTraits uses a flat threshold of -2 in place
+of this calculation. The cost of a beta is then `2 - log(max density)`,
+which is usually not 2.
 
 The parameters in the prior strings are in the order that BayesTraits
 expects: gamma shape and scale; Weibull scale and shape; lognormal mean
