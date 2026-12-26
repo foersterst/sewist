@@ -48,12 +48,17 @@ give \code{beta} when \code{betas = TRUE}. The default of \code{scalar} is
 \code{"gamma 1.2 5.0"}. The default of \code{trend} is \code{"normal 0 1"}. These are the
 BayesTraits defaults.}
 
-\item{beta_cost}{A number. The cost, in log units, of one beta. BayesTraits
-subtracts this cost from the log prior of each beta, in addition to the
-cost of the prior itself. The function writes it as
-\verb{RJThreshold FabricBeta -beta_cost}. The default of 2 is the value that
-the \code{Fabric} command of BayesTraits uses (Pagel et al. 2022). The
-function uses \code{beta_cost} only when \code{betas = TRUE}.}
+\item{beta_cost}{A number. The cost, in log units, of one beta at the
+highest point of the beta prior. The BayesTraits manual recommends a cost
+of 2 or more. The function changes the cost into the BayesTraits
+threshold, \verb{-beta_cost - log(max density)}, and writes it in the
+\verb{RJThreshold FabricBeta} command. The threshold makes the cost of a beta
+exactly \code{beta_cost} at the most probable value of the prior, and more for
+all the other values. The \code{Fabric} command of BayesTraits uses a flat
+threshold of -2 in place of this calculation, so a sewist run is not the
+same as a BayesTraits run with the same number. This works for gamma,
+Weibull, lognormal, uniform and exponential priors. The function uses
+\code{beta_cost} only when \code{betas = TRUE}.}
 
 \item{n_chains}{A whole number. The number of independent MCMC chains.}
 

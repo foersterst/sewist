@@ -29,9 +29,9 @@
 #' @param sigma2 `NULL`, or a positive number. If `NULL`, the function
 #'   calculates sigma^2 with [geiger::fitContinuous()]. Otherwise, the function
 #'   uses this value.
-#' @param cost A number. The cost, in log units, of one beta. The function
-#'   uses it only to show the threshold. Give the same value to `beta_cost` in
-#'   [fit_fabric()].
+#' @param cost A number. The cost, in log units, of one beta at the highest
+#'   point of the beta prior. The function uses it only to show the threshold
+#'   of each beta prior. Give the same value to `beta_cost` in [fit_fabric()].
 #' @param trend_scale A positive number. The function multiplies the standard
 #'   deviation of the trend prior by this number. Use a value more than 1 for
 #'   a wider prior.
@@ -41,11 +41,18 @@
 #' @details
 #' # Beta prior
 #'
-#' The threshold is `-cost`. BayesTraits subtracts this cost from the log
-#' prior of each beta, in addition to the cost of the prior itself. The
-#' threshold is thus the same for all the distributions, and [fit_fabric()]
-#' writes it from `beta_cost` in the same way. The default of 2 is the value
-#' that the `Fabric` command of BayesTraits uses.
+#' The threshold is `-cost - log(max density)`. [fit_fabric()] calculates it
+#' in the same way from `beta_cost`. It makes the cost of a beta exactly
+#' `cost` at the most probable value of the prior, and more for all the other
+#' values. The threshold is thus different for each distribution. A gamma or
+#' Weibull prior with a shape below 1 has no highest point, so it has no
+#' threshold. You can't use such a prior with [fit_fabric()]. If the best
+#' prior has this problem, the function tells you the best prior that you can
+#' use.
+#'
+#' The `Fabric` command of BayesTraits uses a flat threshold of -2 in place of
+#' this calculation. The cost of a beta is then `2 - log(max density)`, which
+#' is usually not 2.
 #'
 #' The parameters in the prior strings are in the order that BayesTraits
 #' expects: gamma shape and scale; Weibull scale and shape; lognormal mean and
@@ -71,11 +78,10 @@
 #' @return A list, invisibly, with these elements:
 #'   * `priors`: A list with the prior strings `beta` (the best distribution)
 #'     and `trend`. Give it to [fit_fabric()].
-#'   * `threshold`: The threshold, `-cost`. It is the same for all the beta
-#'     priors.
+#'   * `threshold`: The threshold of the best beta prior, or `NA`.
 #'   * `fits`: A tibble with one row for each beta distribution and the
 #'     columns `distribution`, `loglik`, `best`, `shape`, `scale`, `meanlog`,
-#'     `sdlog`, `mode` and `prior`.
+#'     `sdlog`, `mode`, `prior` and `threshold`.
 #'   * `trend`: A tibble with the columns `sigma2`, `tree_height` (`T`),
 #'     `scale` (`trend_scale`), `sd` and `prior`.
 #'   * `bm`: A tibble with the Brownian motion fit: `sigma2`, `root` and
@@ -150,10 +156,13 @@ tune_priors <- function(
 
   cli::cli_progress_step("Fitting the distributions")
   fits <- .fit_beta_dists(branches$beta)
+  fits$threshold <- purrr::map_dbl(fits$prior, \(p) {
+    tryCatch(.fabric_beta_threshold(p, cost), error = \(e) NA_real_)
+  })
   fits$best <- seq_len(nrow(fits)) == which.max(fits$loglik)
   fits <- fits[c(
     "distribution", "loglik", "best", "shape", "scale", "meanlog", "sdlog",
-    "mode", "prior"
+    "mode", "prior", "threshold"
   )]
   densities <- .beta_densities(fits, branches$beta)
   trend <- .trend_prior(tree, bm$sigma2, trend_scale)
@@ -163,7 +172,7 @@ tune_priors <- function(
   result <- structure(
     list(
       priors = list(beta = best$prior, trend = trend$prior),
-      threshold = -cost,
+      threshold = best$threshold,
       fits = fits,
       trend = trend,
       bm = bm,
@@ -175,6 +184,16 @@ tune_priors <- function(
   )
   if (print) {
     print(result)
+  }
+  if (is.na(best$threshold)) {
+    usable <- fits[!is.na(fits$threshold), ]
+    usable <- usable[which.max(usable$loglik), ]
+    cli::cli_warn(c(
+      "The best beta prior, {.val {best$prior}}, has a shape below 1, so {.fn fit_fabric} can't use it.",
+      "i" = if (nrow(usable) == 1) {
+        "The best beta prior that you can use is {.val {usable$prior}}."
+      }
+    ))
   }
   invisible(result)
 }

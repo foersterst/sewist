@@ -31,12 +31,17 @@
 #'   give `beta` when `betas = TRUE`. The default of `scalar` is
 #'   `"gamma 1.2 5.0"`. The default of `trend` is `"normal 0 1"`. These are the
 #'   BayesTraits defaults.
-#' @param beta_cost A number. The cost, in log units, of one beta. BayesTraits
-#'   subtracts this cost from the log prior of each beta, in addition to the
-#'   cost of the prior itself. The function writes it as
-#'   `RJThreshold FabricBeta -beta_cost`. The default of 2 is the value that
-#'   the `Fabric` command of BayesTraits uses (Pagel et al. 2022). The
-#'   function uses `beta_cost` only when `betas = TRUE`.
+#' @param beta_cost A number. The cost, in log units, of one beta at the
+#'   highest point of the beta prior. The BayesTraits manual recommends a cost
+#'   of 2 or more. The function changes the cost into the BayesTraits
+#'   threshold, `-beta_cost - log(max density)`, and writes it in the
+#'   `RJThreshold FabricBeta` command. The threshold makes the cost of a beta
+#'   exactly `beta_cost` at the most probable value of the prior, and more for
+#'   all the other values. The `Fabric` command of BayesTraits uses a flat
+#'   threshold of -2 in place of this calculation, so a sewist run is not the
+#'   same as a BayesTraits run with the same number. This works for gamma,
+#'   Weibull, lognormal, uniform and exponential priors. The function uses
+#'   `beta_cost` only when `betas = TRUE`.
 #' @param n_chains A whole number. The number of independent MCMC chains.
 #' @param ncores A whole number. The number of chains to run at the same time.
 #' @param iterations A whole number. The number of MCMC iterations after the
@@ -237,9 +242,9 @@ fit_fabric <- function(
   priors <- .check_priors(priors, betas = betas, scalars = scalars, trend = trend)
   beta_threshold <- NA_real_
   if (betas) {
-    beta_threshold <- -beta_cost
+    beta_threshold <- .fabric_beta_threshold(priors$beta, beta_cost)
     cli::cli_inform(c(
-      "i" = "Using {.code RJThreshold FabricBeta {signif(beta_threshold, 7)}} (a cost of {beta_cost} log unit{?s} for each beta)."
+      "i" = "Using {.code RJThreshold FabricBeta {signif(beta_threshold, 7)}} (a cost of {beta_cost} at the highest point of the beta prior)."
     ))
   }
   if (lock_model && (is.null(stones) || (!betas && !scalars))) {

@@ -2,9 +2,9 @@
 #'
 #' @description
 #' This method shows the result of [tune_priors()] in two sections. The beta
-#' prior section shows a table with the log-likelihood, the mode and the prior
-#' string of each distribution, and the threshold below it. The best
-#' distribution is in green. The trend prior section shows the trend prior and how the
+#' prior section shows a table with the log-likelihood, the mode, the
+#' threshold and the prior string of each distribution. The best distribution
+#' is in green. The trend prior section shows the trend prior and how the
 #' function calculated it. At the end, the method shows the code for the
 #' priors in [fit_fabric()].
 #'
@@ -24,10 +24,12 @@ print.sewist_priors <- function(x, ...) {
   distribution <- format(c("Distribution", fits$distribution))
   body <- seq_len(nrow(fits)) + 1
   distribution[body][fits$best] <- cli::col_green(distribution[body][fits$best])
+  threshold <- ifelse(is.na(fits$threshold), "none", .format_number(fits$threshold))
   columns <- list(
     distribution,
     .format_cells("Log-lik", formatC(fits$loglik, format = "f", digits = 2)),
     .format_cells("Mode", .format_number(fits$mode)),
+    .format_cells("Threshold", threshold),
     format(c("Prior", fits$prior))
   )
   cost <- attr(x, "cost")
@@ -37,7 +39,7 @@ print.sewist_priors <- function(x, ...) {
     c(
       paste0(cli::col_green("Green"), ": best prior (the highest log-likelihood)."),
       cli::format_inline(
-        "Threshold: {.val {x$threshold}} for all the priors, a cost of {cost} log unit{?s} for each beta ({.code beta_cost = {cost}} in {.fn fit_fabric})."
+        "Threshold: for a cost of {cost} at the highest point of each prior ({.code beta_cost = {cost}} in {.fn fit_fabric})."
       )
     )
   )
