@@ -157,7 +157,7 @@ tune_priors <- function(
   cli::cli_progress_step("Fitting the distributions")
   fits <- .fit_beta_dists(branches$beta)
   fits$threshold <- purrr::map_dbl(fits$prior, \(p) {
-    tryCatch(.fabric_beta_threshold(p, cost), error = \(e) NA_real_)
+    tryCatch(.rj_threshold(p, cost, "beta"), error = \(e) NA_real_)
   })
   fits$best <- seq_len(nrow(fits)) == which.max(fits$loglik)
   fits <- fits[c(

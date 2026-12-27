@@ -12,6 +12,7 @@ fit_fabric(
   trend = TRUE,
   priors = list(),
   beta_cost = 2,
+  scalar_cost = NULL,
   n_chains = 1,
   ncores = min(n_chains, max(1, parallel::detectCores() - 1, na.rm = TRUE)),
   iterations,
@@ -59,6 +60,15 @@ threshold of -2 in place of this calculation, so a sewist run is not the
 same as a BayesTraits run with the same number. This works for gamma,
 Weibull, lognormal, uniform and exponential priors. The function uses
 \code{beta_cost} only when \code{betas = TRUE}.}
+
+\item{scalar_cost}{\code{NULL}, or a number. The cost, in log units, of one
+scalar at the highest point of the scalar prior, in the same way as
+\code{beta_cost}. If \code{NULL}, the function writes no \verb{RJThreshold Node}
+command, so BayesTraits uses a threshold of 0 and the cost of a scalar is
+\verb{-log(max density)} of the scalar prior, which is 2.05 for the default
+\code{"gamma 1.2 5.0"}. Give \code{scalar_cost = beta_cost} to make a beta and a
+scalar equally costly, as Pagel et al. (2022) did. The function uses
+\code{scalar_cost} only when \code{scalars = TRUE}.}
 
 \item{n_chains}{A whole number. The number of independent MCMC chains.}
 

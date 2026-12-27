@@ -238,19 +238,20 @@
   file.path(tools::R_user_dir("sewist", "config"), "software.dcf")
 }
 
-#' Calculate the threshold for the beta prior
+#' Calculate the threshold of a reverse jump parameter
 #'
-#' The threshold gives one beta a cost of `cost` at the highest point of the
-#' beta prior: `-cost - log(max density)`. The BayesTraits parameters are:
-#' gamma shape scale; weibull scale shape; lognormal zeta sigma; uniform min
-#' max; exp mean.
+#' The threshold gives one parameter a cost of `cost` at the highest point of
+#' its prior: `-cost - log(max density)`. This is the procedure of the
+#' BayesTraits manual. The BayesTraits parameters are: gamma shape scale;
+#' weibull scale shape; lognormal zeta sigma; uniform min max; exp mean.
 #'
-#' @param prior A string. The normalized beta prior.
-#' @param cost A number. The cost of one beta.
+#' @param prior A string. The normalized prior.
+#' @param cost A number. The cost of one parameter.
+#' @param what A string for the error messages: `"beta"` or `"scalar"`.
 #' @param call The environment of the function that the error message shows.
 #' @return A number. The threshold.
 #' @noRd
-.fabric_beta_threshold <- function(prior, cost, call = rlang::caller_env()) {
+.rj_threshold <- function(prior, cost, what = "beta", call = rlang::caller_env()) {
   p <- stringr::str_split_1(prior, " ")
   dist <- p[[1]]
   a <- as.numeric(p[[2]])
@@ -258,7 +259,7 @@
   no_max <- function() {
     cli::cli_abort(
       c(
-        "The beta prior {.val {prior}} has no highest point (shape < 1), so the cost has no threshold.",
+        "The {what} prior {.val {prior}} has no highest point (shape < 1), so the cost has no threshold.",
         "i" = "Use a prior with a shape of 1 or more."
       ),
       call = call
@@ -287,7 +288,7 @@
     exp = -log(a),
     cli::cli_abort(
       c(
-        "Can't calculate the threshold for a {.val {dist}} beta prior.",
+        "Can't calculate the threshold for a {.val {dist}} {what} prior.",
         "i" = "Use a gamma, Weibull, lognormal, uniform or exponential prior."
       ),
       call = call

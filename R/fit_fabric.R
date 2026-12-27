@@ -42,6 +42,14 @@
 #'   same as a BayesTraits run with the same number. This works for gamma,
 #'   Weibull, lognormal, uniform and exponential priors. The function uses
 #'   `beta_cost` only when `betas = TRUE`.
+#' @param scalar_cost `NULL`, or a number. The cost, in log units, of one
+#'   scalar at the highest point of the scalar prior, in the same way as
+#'   `beta_cost`. If `NULL`, the function writes no `RJThreshold Node`
+#'   command, so BayesTraits uses a threshold of 0 and the cost of a scalar is
+#'   `-log(max density)` of the scalar prior, which is 2.05 for the default
+#'   `"gamma 1.2 5.0"`. Give `scalar_cost = beta_cost` to make a beta and a
+#'   scalar equally costly, as Pagel et al. (2022) did. The function uses
+#'   `scalar_cost` only when `scalars = TRUE`.
 #' @param n_chains A whole number. The number of independent MCMC chains.
 #' @param ncores A whole number. The number of chains to run at the same time.
 #' @param iterations A whole number. The number of MCMC iterations after the
@@ -160,6 +168,7 @@ fit_fabric <- function(
   trend = TRUE,
   priors = list(),
   beta_cost = 2,
+  scalar_cost = NULL,
   n_chains = 1,
   ncores = min(n_chains, max(1, parallel::detectCores() - 1, na.rm = TRUE)),
   iterations,
@@ -205,6 +214,17 @@ fit_fabric <- function(
   ) {
     cli::cli_abort("{.arg beta_cost} must be one number of 0 or more.")
   }
+  if (
+    !is.null(scalar_cost) &&
+      (!is.numeric(scalar_cost) ||
+        length(scalar_cost) != 1 ||
+        is.na(scalar_cost) ||
+        scalar_cost < 0)
+  ) {
+    cli::cli_abort(
+      "{.arg scalar_cost} must be {.code NULL} or one number of 0 or more."
+    )
+  }
   .check_whole(n_chains, min = 1)
   .check_whole(ncores, min = 1)
   .check_whole(iterations, min = 1)
@@ -242,9 +262,16 @@ fit_fabric <- function(
   priors <- .check_priors(priors, betas = betas, scalars = scalars, trend = trend)
   beta_threshold <- NA_real_
   if (betas) {
-    beta_threshold <- .fabric_beta_threshold(priors$beta, beta_cost)
+    beta_threshold <- .rj_threshold(priors$beta, beta_cost, "beta")
     cli::cli_inform(c(
       "i" = "Using {.code RJThreshold FabricBeta {signif(beta_threshold, 7)}} (a cost of {beta_cost} at the highest point of the beta prior)."
+    ))
+  }
+  scalar_threshold <- NA_real_
+  if (scalars && !is.null(scalar_cost)) {
+    scalar_threshold <- .rj_threshold(priors$scalar, scalar_cost, "scalar")
+    cli::cli_inform(c(
+      "i" = "Using {.code RJThreshold Node {signif(scalar_threshold, 7)}} (a cost of {scalar_cost} at the highest point of the scalar prior)."
     ))
   }
   if (lock_model && (is.null(stones) || (!betas && !scalars))) {
@@ -309,6 +336,7 @@ fit_fabric <- function(
         trend = trend,
         priors = priors,
         beta_threshold = beta_threshold,
+        scalar_threshold = scalar_threshold,
         iterations = iterations + burnin,
         burnin = burnin,
         sample = sample,
@@ -720,6 +748,9 @@ fit_fabric <- function(
 #'   This command must stay after `Fabric`, because `Fabric` sets the
 #'   threshold to -2 and BayesTraits reads the commands in sequence. If the
 #'   two commands change places, BayesTraits ignores this threshold.
+#' @param scalar_threshold A number, or `NA` to write no command. The
+#'   threshold for `RJThreshold Node`. BayesTraits sets no threshold for the
+#'   scalars, so the default is `NA`.
 #' @param iterations A whole number. The total number of iterations, with the
 #'   burn-in.
 #' @param burnin,sample Whole numbers. The burn-in and the sampling frequency.
@@ -736,6 +767,7 @@ fit_fabric <- function(
   trend,
   priors,
   beta_threshold,
+  scalar_threshold,
   iterations,
   burnin,
   sample,
@@ -753,6 +785,9 @@ fit_fabric <- function(
     if (betas && !scalars) "RJLocalTransform FabricBeta",
     if (scalars && !betas) "RJLocalTransform Node",
     if (betas) paste("RJThreshold FabricBeta", num(beta_threshold)),
+    if (scalars && !is.na(scalar_threshold)) {
+      paste("RJThreshold Node", num(scalar_threshold))
+    },
     if (betas) paste("Prior FabricBeta", priors$beta),
     if (scalars) paste("Prior VRNode", priors$scalar),
     if (trend) c("GlobalTrend", paste("Prior GlobalTrend", priors$trend)),
