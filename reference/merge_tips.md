@@ -1,9 +1,16 @@
 # Remove sister species that have very short terminal branches
 
-`merge_tips()` finds pairs of sister species in which both terminal
-branches are shorter than `threshold`. For each pair, it keeps one tip
-or no tip, as `method` tells it. The function repeats this until no pair
-of sister species has two branches that are shorter than `threshold`.
+`merge_tips()` removes the species that have a very short terminal
+branch. With the default `method = "drop_short"`, it removes every
+species whose terminal branch is shorter than `threshold`. This is the
+procedure of the BayesTraits manual.
+
+The other methods keep more of the data. They find pairs of sister
+species in which both terminal branches are shorter than `threshold`,
+and for each pair they keep one tip or no tip, as `method` tells them.
+They repeat this until no pair of sister species has two branches that
+are shorter than `threshold`. A short branch whose sister is a long
+branch or a clade stays in the tree.
 
 Use the function if the Fabric models have problems with very short
 terminal branches in your tree.
@@ -15,7 +22,7 @@ merge_tips(
   tree,
   data,
   threshold,
-  method = c("drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
+  method = c("drop_short", "drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
   print = TRUE
 )
 ```
@@ -44,7 +51,12 @@ merge_tips(
 
 - method:
 
-  A string. What to do with each pair:
+  A string. What the function removes:
+
+  - `"drop_short"`: Every species whose terminal branch is shorter than
+    `threshold`. This method does not use pairs.
+
+  The other methods use pairs of sister species. For each pair:
 
   - `"drop_avg"`: Keep one tip and give it the mean of the values of the
     species in it.
@@ -95,12 +107,25 @@ The BayesTraits manual says that very short terminal branches can cause
 problems in the Fabric models, but it does not give a threshold. Look at
 the `branch_length` column of `original_data` to select one.
 
-The function uses a pair only if both terminal branches are shorter than
-`threshold`. Thus, it does not touch a species with a long branch. A
-short branch whose sister is a long branch or a clade stays in the tree.
-The summary shows these branches.
+The four pair methods use a pair only if both terminal branches are
+shorter than `threshold`. Thus, they do not touch a species with a long
+branch. A short branch whose sister is a long branch or a clade stays in
+the tree, and the summary shows these branches. `"drop_short"` does not
+keep any short terminal branch.
+
+The BayesTraits manual says that a very short terminal branch can make
+the variance of the model too large, because a change on a short branch
+is a fast change. It tells you to remove the species with these
+branches, which is what `"drop_short"` does.
 
 ## The methods
+
+`"drop_short"` removes every species with a short terminal branch, and
+thus it can remove a species whose sister has a long branch. It is the
+method of the BayesTraits manual, and the only method that leaves no
+terminal branch shorter than `threshold`. It does not change the values
+that stay. It is the default, because a short terminal branch that stays
+can make the variance of the model too large.
 
 `"drop_avg"` keeps all the data, but it makes the variance of the trait
 smaller, because a mean varies less than the values that make it.
@@ -119,8 +144,8 @@ the extreme value is an error.
 for the same result each time. This method does not move the values
 towards the mean, but a different seed gives a different data set.
 
-`"drop_cherry"` removes both species. This is the method that removes
-the most data, but it does not change the values that stay.
+`"drop_cherry"` removes both species. Of the pair methods, this one
+removes the most data, but it does not change the values that stay.
 
 [`ape::drop.tip()`](https://rdrr.io/pkg/ape/man/drop.tip.html) joins the
 branches. The branch of the new tip is therefore the branch of the
@@ -149,7 +174,7 @@ to make the data and the tree agree before you use this function.
 
 ``` r
 merged <- merge_tips(diplocentrus$tree, diplocentrus$data, threshold = 2)
-#> ✔ No two sister species have terminal branches shorter than 2. The data and the tree did not change.
+#> ✔ No terminal branch is shorter than 2. The data and the tree did not change.
 merged$original_data
 #> # A tibble: 21 × 4
 #>    species                         anc_node branch_length trait

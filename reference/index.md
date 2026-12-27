@@ -47,3 +47,6 @@ Find, install and register BayesTraits and FabricPostProcessor.
   :
 
   Carapace length and phylogeny of *Diplocentrus* scorpions
+
+- [`fabric_models`](https://foersterst.github.io/sewist/reference/fabric_models.md)
+  : The models of the Fabric family
