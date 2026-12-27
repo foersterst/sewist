@@ -78,6 +78,7 @@ the output. Use the paths in the result for these steps.</p>
 <span>  trend <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  priors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  beta_cost <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  scalar_cost <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  n_chains <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  ncores <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">n_chains</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/detectCores.html" class="external-link">detectCores</a></span><span class="op">(</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  <span class="va">iterations</span>,</span>
@@ -138,6 +139,17 @@ threshold of -2 in place of this calculation, so a sewist run is not the
 same as a BayesTraits run with the same number. This works for gamma,
 Weibull, lognormal, uniform and exponential priors. The function uses
 <code>beta_cost</code> only when <code>betas = TRUE</code>.</p></dd>
+
+
+<dt id="arg-scalar-cost">scalar_cost<a class="anchor" aria-label="anchor" href="#arg-scalar-cost"></a></dt>
+<dd><p><code>NULL</code>, or a number. The cost, in log units, of one
+scalar at the highest point of the scalar prior, in the same way as
+<code>beta_cost</code>. If <code>NULL</code>, the function writes no <code>RJThreshold Node</code>
+command, so BayesTraits uses a threshold of 0 and the cost of a scalar is
+<code>-log(max density)</code> of the scalar prior, which is 2.05 for the default
+<code>"gamma 1.2 5.0"</code>. Give <code>scalar_cost = beta_cost</code> to make a beta and a
+scalar equally costly, as Pagel et al. (2022) did. The function uses
+<code>scalar_cost</code> only when <code>scalars = TRUE</code>.</p></dd>
 
 
 <dt id="arg-n-chains">n_chains<a class="anchor" aria-label="anchor" href="#arg-n-chains"></a></dt>

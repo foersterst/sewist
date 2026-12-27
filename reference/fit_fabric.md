@@ -28,6 +28,7 @@ fit_fabric(
   trend = TRUE,
   priors = list(),
   beta_cost = 2,
+  scalar_cost = NULL,
   n_chains = 1,
   ncores = min(n_chains, max(1, parallel::detectCores() - 1, na.rm = TRUE)),
   iterations,
@@ -88,6 +89,17 @@ fit_fabric(
   run is not the same as a BayesTraits run with the same number. This
   works for gamma, Weibull, lognormal, uniform and exponential priors.
   The function uses `beta_cost` only when `betas = TRUE`.
+
+- scalar_cost:
+
+  `NULL`, or a number. The cost, in log units, of one scalar at the
+  highest point of the scalar prior, in the same way as `beta_cost`. If
+  `NULL`, the function writes no `RJThreshold Node` command, so
+  BayesTraits uses a threshold of 0 and the cost of a scalar is
+  `-log(max density)` of the scalar prior, which is 2.05 for the default
+  `"gamma 1.2 5.0"`. Give `scalar_cost = beta_cost` to make a beta and a
+  scalar equally costly, as Pagel et al. (2022) did. The function uses
+  `scalar_cost` only when `scalars = TRUE`.
 
 - n_chains:
 
