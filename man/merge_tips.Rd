@@ -8,7 +8,7 @@ merge_tips(
   tree,
   data,
   threshold,
-  method = c("drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
+  method = c("drop_short", "drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
   print = TRUE
 )
 }
@@ -24,7 +24,13 @@ tips of \code{tree}. Use \code{\link[=check_data]{check_data()}} first.}
 sister species if both terminal branches are shorter than this number.
 Give it in the units of the branch lengths of \code{tree}.}
 
-\item{method}{A string. What to do with each pair:
+\item{method}{A string. What the function removes:
+\itemize{
+\item \code{"drop_short"}: Every species whose terminal branch is shorter than
+\code{threshold}. This method does not use pairs.
+}
+
+The other methods use pairs of sister species. For each pair:
 \itemize{
 \item \code{"drop_avg"}: Keep one tip and give it the mean of the values of the
 species in it.
@@ -62,10 +68,17 @@ reads the species from the first column and the trait from the second
 column, and tells you that it ignores \code{anc_node}.
 }
 \description{
-\code{merge_tips()} finds pairs of sister species in which both terminal
-branches are shorter than \code{threshold}. For each pair, it keeps one tip or
-no tip, as \code{method} tells it. The function repeats this until no pair of
-sister species has two branches that are shorter than \code{threshold}.
+\code{merge_tips()} removes the species that have a very short terminal branch.
+With the default \code{method = "drop_short"}, it removes every species whose
+terminal branch is shorter than \code{threshold}. This is the procedure of the
+BayesTraits manual.
+
+The other methods keep more of the data. They find pairs of sister species
+in which both terminal branches are shorter than \code{threshold}, and for each
+pair they keep one tip or no tip, as \code{method} tells them. They repeat this
+until no pair of sister species has two branches that are shorter than
+\code{threshold}. A short branch whose sister is a long branch or a clade stays
+in the tree.
 
 Use the function if the Fabric models have problems with very short
 terminal branches in your tree.
@@ -75,12 +88,25 @@ The BayesTraits manual says that very short terminal branches can cause
 problems in the Fabric models, but it does not give a threshold. Look at
 the \code{branch_length} column of \code{original_data} to select one.
 
-The function uses a pair only if both terminal branches are shorter than
-\code{threshold}. Thus, it does not touch a species with a long branch. A short
-branch whose sister is a long branch or a clade stays in the tree. The
-summary shows these branches.
+The four pair methods use a pair only if both terminal branches are shorter
+than \code{threshold}. Thus, they do not touch a species with a long branch. A
+short branch whose sister is a long branch or a clade stays in the tree,
+and the summary shows these branches. \code{"drop_short"} does not keep any
+short terminal branch.
+
+The BayesTraits manual says that a very short terminal branch can make the
+variance of the model too large, because a change on a short branch is a
+fast change. It tells you to remove the species with these branches, which
+is what \code{"drop_short"} does.
 }
 \section{The methods}{
+\code{"drop_short"} removes every species with a short terminal branch, and thus
+it can remove a species whose sister has a long branch. It is the method of
+the BayesTraits manual, and the only method that leaves no terminal branch
+shorter than \code{threshold}. It does not change the values that stay. It is
+the default, because a short terminal branch that stays can make the
+variance of the model too large.
+
 \code{"drop_avg"} keeps all the data, but it makes the variance of the trait
 smaller, because a mean varies less than the values that make it.
 
@@ -95,8 +121,8 @@ it only if you think that the extreme value is an error.
 function for the same result each time. This method does not move the
 values towards the mean, but a different seed gives a different data set.
 
-\code{"drop_cherry"} removes both species. This is the method that removes the
-most data, but it does not change the values that stay.
+\code{"drop_cherry"} removes both species. Of the pair methods, this one removes
+the most data, but it does not change the values that stay.
 
 \code{\link[ape:drop.tip]{ape::drop.tip()}} joins the branches. The branch of the new tip is
 therefore the branch of the species that stays, plus the branch that goes

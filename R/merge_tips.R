@@ -1,10 +1,17 @@
 #' Remove sister species that have very short terminal branches
 #'
 #' @description
-#' `merge_tips()` finds pairs of sister species in which both terminal
-#' branches are shorter than `threshold`. For each pair, it keeps one tip or
-#' no tip, as `method` tells it. The function repeats this until no pair of
-#' sister species has two branches that are shorter than `threshold`.
+#' `merge_tips()` removes the species that have a very short terminal branch.
+#' With the default `method = "drop_short"`, it removes every species whose
+#' terminal branch is shorter than `threshold`. This is the procedure of the
+#' BayesTraits manual.
+#'
+#' The other methods keep more of the data. They find pairs of sister species
+#' in which both terminal branches are shorter than `threshold`, and for each
+#' pair they keep one tip or no tip, as `method` tells them. They repeat this
+#' until no pair of sister species has two branches that are shorter than
+#' `threshold`. A short branch whose sister is a long branch or a clade stays
+#' in the tree.
 #'
 #' Use the function if the Fabric models have problems with very short
 #' terminal branches in your tree.
@@ -17,7 +24,11 @@
 #' @param threshold A number that is more than 0. The function uses a pair of
 #'   sister species if both terminal branches are shorter than this number.
 #'   Give it in the units of the branch lengths of `tree`.
-#' @param method A string. What to do with each pair:
+#' @param method A string. What the function removes:
+#'   * `"drop_short"`: Every species whose terminal branch is shorter than
+#'     `threshold`. This method does not use pairs.
+#'
+#'   The other methods use pairs of sister species. For each pair:
 #'   * `"drop_avg"`: Keep one tip and give it the mean of the values of the
 #'     species in it.
 #'   * `"drop_x0"`: Keep the species whose value is nearest to `x0`, the root
@@ -33,12 +44,25 @@
 #' problems in the Fabric models, but it does not give a threshold. Look at
 #' the `branch_length` column of `original_data` to select one.
 #'
-#' The function uses a pair only if both terminal branches are shorter than
-#' `threshold`. Thus, it does not touch a species with a long branch. A short
-#' branch whose sister is a long branch or a clade stays in the tree. The
-#' summary shows these branches.
+#' The four pair methods use a pair only if both terminal branches are shorter
+#' than `threshold`. Thus, they do not touch a species with a long branch. A
+#' short branch whose sister is a long branch or a clade stays in the tree,
+#' and the summary shows these branches. `"drop_short"` does not keep any
+#' short terminal branch.
+#'
+#' The BayesTraits manual says that a very short terminal branch can make the
+#' variance of the model too large, because a change on a short branch is a
+#' fast change. It tells you to remove the species with these branches, which
+#' is what `"drop_short"` does.
 #'
 #' # The methods
+#'
+#' `"drop_short"` removes every species with a short terminal branch, and thus
+#' it can remove a species whose sister has a long branch. It is the method of
+#' the BayesTraits manual, and the only method that leaves no terminal branch
+#' shorter than `threshold`. It does not change the values that stay. It is
+#' the default, because a short terminal branch that stays can make the
+#' variance of the model too large.
 #'
 #' `"drop_avg"` keeps all the data, but it makes the variance of the trait
 #' smaller, because a mean varies less than the values that make it.
@@ -54,8 +78,8 @@
 #' function for the same result each time. This method does not move the
 #' values towards the mean, but a different seed gives a different data set.
 #'
-#' `"drop_cherry"` removes both species. This is the method that removes the
-#' most data, but it does not change the values that stay.
+#' `"drop_cherry"` removes both species. Of the pair methods, this one removes
+#' the most data, but it does not change the values that stay.
 #'
 #' [ape::drop.tip()] joins the branches. The branch of the new tip is
 #' therefore the branch of the species that stays, plus the branch that goes
@@ -103,7 +127,7 @@ merge_tips <- function(
   tree,
   data,
   threshold,
-  method = c("drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
+  method = c("drop_short", "drop_avg", "drop_x0", "drop_tip", "drop_cherry"),
   print = TRUE
 ) {
   tree <- .check_tree(tree)
@@ -142,11 +166,29 @@ merge_tips <- function(
   label <- if (method == "drop_avg") "Merging tips" else "Removing tips"
   cli::cli_progress_bar(label, total = NA)
   repeat {
-    cherries <- .short_cherries(tree, threshold)
-    if (length(cherries) == 0) {
+    if (method == "drop_short") {
+      short <- .tip_lengths(tree)
+      short <- sort(names(short)[short < threshold], method = "radix")
+      pairs <- if (length(short) == 0) {
+        list()
+      } else {
+        list(list(kept = NA_character_, dropped = short))
+      }
+    } else {
+      cherries <- .short_cherries(tree, threshold)
+      pairs <- purrr::map(cherries, \(x) .pick_tips(x, method, traits, x0))
+    }
+    if (length(pairs) == 0) {
       break
     }
-    pairs <- purrr::map(cherries, \(x) .pick_tips(x, method, traits, x0))
+    dropped <- unlist(purrr::map(pairs, "dropped"))
+    left <- length(tree$tip.label) - length(dropped)
+    if (left < 3) {
+      cli::cli_abort(c(
+        "Only {left} tip{?s} {cli::qty(left)}{?is/are} left.",
+        "i" = "The model needs 3 or more tips. Use a smaller {.arg threshold}."
+      ))
+    }
     for (pair in pairs) {
       if (method == "drop_avg") {
         members[[pair$kept]] <- c(
@@ -157,7 +199,7 @@ merge_tips <- function(
       members[pair$dropped] <- NULL
     }
     records <- c(records, pairs)
-    tree <- ape::drop.tip(tree, unlist(purrr::map(pairs, "dropped")))
+    tree <- ape::drop.tip(tree, dropped)
     cli::cli_progress_update()
   }
   cli::cli_progress_done()
@@ -201,8 +243,8 @@ merge_tips <- function(
 #'
 #' @param species A character vector with the names of the two species, in
 #'   alphabetical order (C locale).
-#' @param method A string: `"drop_avg"`, `"drop_x0"`, `"drop_tip"` or
-#'   `"drop_cherry"`.
+#' @param method A string: `"drop_short"`, `"drop_avg"`, `"drop_x0"`,
+#'   `"drop_tip"` or `"drop_cherry"`.
 #' @param traits A named numeric vector with the value of each species.
 #' @param x0 A number. The root value of the Brownian motion fit, for
 #'   `"drop_x0"`. It is `NA` for the other methods.
@@ -227,7 +269,8 @@ merge_tips <- function(
 #' Show the changes that merge_tips() made
 #'
 #' @param records A list with one element for each pair that the function
-#'   used: `kept` and `dropped`.
+#'   used: `kept` and `dropped`. For `"drop_short"` there is one element for
+#'   each pass, with `kept` set to `NA`.
 #' @param method A string. The method of `merge_tips()`.
 #' @param x0 A number. The root value of the Brownian motion fit, or `NA`.
 #' @param groups A named list. For `"drop_avg"`, the names of the original
@@ -261,9 +304,15 @@ merge_tips <- function(
     )
   }
   if (length(records) == 0) {
-    cli::cli_alert_success(
-      "No two sister species have terminal branches shorter than {limit}. The data and the tree did not change."
-    )
+    if (method == "drop_short") {
+      cli::cli_alert_success(
+        "No terminal branch is shorter than {limit}. The data and the tree did not change."
+      )
+    } else {
+      cli::cli_alert_success(
+        "No two sister species have terminal branches shorter than {limit}. The data and the tree did not change."
+      )
+    }
     stayed()
     return(invisible())
   }
@@ -286,7 +335,8 @@ merge_tips <- function(
         ", the species of each pair that is further from x0 = {stringr::str_trim(.format_number(x0))}"
       ),
       drop_tip = ", one species of each pair at random",
-      drop_cherry = ", both species of each pair"
+      drop_cherry = ", both species of each pair",
+      drop_short = ", every species with a terminal branch shorter than the threshold"
     )
     cli::cli_alert_success("Removed {n_before - n_after} species{reason}:")
     details <- purrr::map_chr(records, \(pair) {
